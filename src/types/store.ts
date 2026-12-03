@@ -174,6 +174,7 @@ export interface AdminAuthStatus {
   configured: boolean;
   setupRequired: boolean;
   configuredEmail: string;
+  hasEnvPassword?: boolean;
   authenticated: boolean;
   admin: { email: string; role: 'admin' } | null;
 }

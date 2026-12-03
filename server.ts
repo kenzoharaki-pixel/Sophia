@@ -173,6 +173,7 @@ async function startServer() {
       configured: status.configured,
       setupRequired: status.setupRequired,
       configuredEmail: status.configuredEmail,
+      hasEnvPassword: status.hasEnvPassword,
       authenticated: Boolean(admin),
       admin,
     });
@@ -209,6 +210,29 @@ async function startServer() {
       });
       return;
     }
+    res.json({
+      token: result.token,
+      admin: result.admin,
+    });
+  });
+
+  app.patch('/api/admin/auth/credentials', requireAdmin, (req, res) => {
+    const { currentPassword, newEmail, newPassword } = (req.body || {}) as {
+      currentPassword?: string;
+      newEmail?: string;
+      newPassword?: string;
+    };
+    const result = adminAuth.updateCredential(
+      { currentPassword, newEmail, newPassword },
+      store.adminCredential
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    store.adminCredential = result.credential;
+    saveStore(store);
+    adminAuth.revokeBearerHeader(req.headers.authorization);
     res.json({
       token: result.token,
       admin: result.admin,

@@ -71,10 +71,12 @@ export default function App() {
     configured: boolean;
     setupRequired: boolean;
     configuredEmail: string;
+    hasEnvPassword: boolean;
   }>({
     configured: true,
     setupRequired: false,
-    configuredEmail: 'sophiastyle17@gmail.com',
+    configuredEmail: 'sophiastyle@gmail.com',
+    hasEnvPassword: false,
   });
   const [adminStatusLoading, setAdminStatusLoading] = useState(true);
 
@@ -159,7 +161,8 @@ export default function App() {
         setAdminAuthStatus({
           configured: Boolean(status.configured),
           setupRequired: Boolean(status.setupRequired),
-          configuredEmail: status.configuredEmail || 'sophiastyle17@gmail.com',
+          configuredEmail: status.configuredEmail || 'sophiastyle@gmail.com',
+          hasEnvPassword: Boolean(status.hasEnvPassword),
         });
       })
       .catch(() => {})
@@ -420,6 +423,7 @@ export default function App() {
         configured: true,
         setupRequired: false,
         configuredEmail: data.admin?.email || email,
+        hasEnvPassword: false,
       });
       await loadAdminOverview(data.token);
       notify(`Admin access configured for ${data.admin?.email || email}.`);
@@ -458,6 +462,35 @@ export default function App() {
       return { ok: true };
     } catch {
       return { ok: false, error: 'Network error while signing in.' };
+    }
+  };
+
+  const handleUpdateAdminCredentials = async (payload: {
+    currentPassword: string;
+    newEmail: string;
+    newPassword: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const res = await adminFetch('/api/admin/auth/credentials', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { ok: false, error: data.error || 'Could not update admin credentials.' };
+      }
+      setAdminToken(data.token);
+      const nextEmail = data.admin?.email || payload.newEmail.trim().toLowerCase();
+      setAdminEmail(nextEmail);
+      setAdminAuthStatus((prev) => ({
+        ...prev,
+        configuredEmail: nextEmail,
+      }));
+      notify(`Admin login updated to ${nextEmail}.`);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Network error while updating credentials.' };
     }
   };
 
@@ -913,6 +946,8 @@ export default function App() {
             onPrintReceipt={(order) => setReceiptOrder(order)}
             onResetDemo={handleResetDemo}
             adminEmail={adminEmail || undefined}
+            hasEnvPassword={adminAuthStatus.hasEnvPassword}
+            onUpdateAdminCredentials={handleUpdateAdminCredentials}
             onAdminLogout={handleAdminLogout}
           />
         );

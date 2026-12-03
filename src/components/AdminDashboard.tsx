@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image as ImageIcon, LogOut, MapPin, Plus, Printer, RotateCcw, Trash2, Upload, X } from 'lucide-react';
+import { Image as ImageIcon, KeyRound, LogOut, MapPin, Plus, Printer, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import {
   COLOR_SWATCH_HEX,
   DEFAULT_DISPLAY_PHOTOS,
@@ -145,6 +145,12 @@ interface AdminDashboardProps {
   onPrintReceipt: (order: Order) => void;
   onResetDemo: () => Promise<void>;
   adminEmail?: string;
+  hasEnvPassword?: boolean;
+  onUpdateAdminCredentials?: (payload: {
+    currentPassword: string;
+    newEmail: string;
+    newPassword: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
   onAdminLogout: () => Promise<void> | void;
 }
 
@@ -175,6 +181,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onPrintReceipt,
   onResetDemo,
   adminEmail,
+  hasEnvPassword = false,
+  onUpdateAdminCredentials,
   onAdminLogout,
 }) => {
   const [tab, setTab] = useState<AdminTab>('products');
@@ -280,6 +288,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Daily Revenue Filter Date
   const [revenueDate, setRevenueDate] = useState<string>(() => getTodayDateString());
+
+  // Admin Login Credentials Editor State
+  const [credEmail, setCredEmail] = useState(adminEmail || 'sophiastyle@gmail.com');
+  const [credCurrentPw, setCredCurrentPw] = useState('');
+  const [credNewPw, setCredNewPw] = useState('');
+  const [credError, setCredError] = useState('');
+  const [credSaving, setCredSaving] = useState(false);
+
+  useEffect(() => {
+    if (adminEmail) {
+      setCredEmail(adminEmail);
+    }
+  }, [adminEmail]);
 
   useEffect(() => {
     setDeliveryDraft(deliverySettings);
@@ -1333,6 +1354,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         )}
 
         {tab === 'cms' && (
+          <>
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -1454,6 +1476,125 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               Publish Storefront Changes
             </button>
           </form>
+
+          {onUpdateAdminCredentials && (
+            <div className="mt-6 max-w-2xl space-y-4 border border-[#ECCFD7] bg-[#FFF7F9] p-6">
+              <div className="flex items-center gap-2 border-b border-[#ECCFD7] pb-3">
+                <KeyRound className="h-4 w-4 text-[#1E1417]" />
+                <h2 className="font-serif text-2xl font-normal">
+                  Admin Login Credentials
+                </h2>
+              </div>
+              <p className="text-sm text-[#665156]">
+                Active admin email:{' '}
+                <span className="font-medium text-[#1E1417]">
+                  {adminEmail || 'sophiastyle@gmail.com'}
+                </span>
+              </p>
+              {hasEnvPassword ? (
+                <div className="border border-[#ECCFD7] bg-[#FCEEF2] p-4 text-xs leading-relaxed text-[#665156]">
+                  Admin login email and password are managed by your{' '}
+                  <span className="font-medium text-[#1E1417]">ADMIN_EMAIL</span> and{' '}
+                  <span className="font-medium text-[#1E1417]">ADMIN_PASSWORD</span> secrets in{' '}
+                  <span className="font-medium text-[#1E1417]">Settings &rarr; Secrets</span>.
+                  Update those secrets to change your login credentials.
+                </div>
+              ) : (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setCredError('');
+                    if (credNewPw && credNewPw.length < 8) {
+                      setCredError('New password must be at least 8 characters long.');
+                      return;
+                    }
+                    setCredSaving(true);
+                    try {
+                      const res = await onUpdateAdminCredentials({
+                        currentPassword: credCurrentPw,
+                        newEmail: credEmail.trim(),
+                        newPassword: credNewPw,
+                      });
+                      if (!res.ok) {
+                        setCredError(res.error || 'Could not update credentials.');
+                      } else {
+                        setCredCurrentPw('');
+                        setCredNewPw('');
+                      }
+                    } finally {
+                      setCredSaving(false);
+                    }
+                  }}
+                  className="space-y-4"
+                >
+                  <div>
+                    <label
+                      htmlFor="admin-cred-email"
+                      className="block text-[11px] font-medium tracking-[0.12em] text-[#665156] uppercase"
+                    >
+                      Admin Email
+                    </label>
+                    <input
+                      id="admin-cred-email"
+                      type="email"
+                      required
+                      value={credEmail}
+                      onChange={(e) => setCredEmail(e.target.value)}
+                      className="mt-1.5 h-10 w-full border border-[#ECCFD7] bg-[#FCEEF2] px-3 text-sm focus:border-[#1E1417] focus:outline-none"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="admin-cred-current"
+                        className="block text-[11px] font-medium tracking-[0.12em] text-[#665156] uppercase"
+                      >
+                        Current Password
+                      </label>
+                      <input
+                        id="admin-cred-current"
+                        type="password"
+                        required
+                        value={credCurrentPw}
+                        onChange={(e) => setCredCurrentPw(e.target.value)}
+                        className="mt-1.5 h-10 w-full border border-[#ECCFD7] bg-[#FCEEF2] px-3 text-sm focus:border-[#1E1417] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="admin-cred-new"
+                        className="block text-[11px] font-medium tracking-[0.12em] text-[#665156] uppercase"
+                      >
+                        New Password (optional)
+                      </label>
+                      <input
+                        id="admin-cred-new"
+                        type="password"
+                        minLength={8}
+                        value={credNewPw}
+                        onChange={(e) => setCredNewPw(e.target.value)}
+                        placeholder="Minimum 8 characters"
+                        className="mt-1.5 h-10 w-full border border-[#ECCFD7] bg-[#FCEEF2] px-3 text-sm focus:border-[#1E1417] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  {credError && (
+                    <p className="text-xs text-[#8C233B]" role="alert">
+                      {credError}
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={credSaving}
+                    className="h-10 border border-[#1E1417] bg-[#1E1417] px-6 text-xs font-medium tracking-[0.12em] text-white uppercase hover:bg-[#3A272D] disabled:opacity-60"
+                  >
+                    {credSaving ? 'Saving...' : 'Update Admin Login'}
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+          </>
         )}
       </div>
 

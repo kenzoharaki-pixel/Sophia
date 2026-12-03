@@ -24,19 +24,19 @@ test('claimFirstRunCredential claims once when unset and locks afterwards', () =
   assert.equal(initialStatus.setupRequired, true);
 
   const claim = auth.claimFirstRunCredential(
-    { email: 'sophiastyle17@gmail.com', password: 'UnitTestPassword123' },
+    { email: 'sophiastyle@gmail.com', password: 'UnitTestPassword123' },
     undefined,
     {}
   );
   assert.equal(claim.ok, true);
   if (!claim.ok) return;
 
-  assert.equal(claim.admin.email, 'sophiastyle17@gmail.com');
+  assert.equal(claim.admin.email, 'sophiastyle@gmail.com');
   assert.ok(auth.verifyBearerHeader(`Bearer ${claim.token}`));
 
   // Subsequent setup attempt must lock with 409 Conflict
   const secondClaim = auth.claimFirstRunCredential(
-    { email: 'sophiastyle17@gmail.com', password: 'AnotherPassword123' },
+    { email: 'sophiastyle@gmail.com', password: 'AnotherPassword123' },
     claim.credential,
     {}
   );
@@ -49,7 +49,7 @@ test('claimFirstRunCredential claims once when unset and locks afterwards', () =
 test('verifyAdminLogin checks email + password, honors env override, and supports logout revocation', () => {
   const auth = createAdminAuthService({ sessionSecret: 'unit-test-secret' });
   const claimed = auth.claimFirstRunCredential(
-    { email: 'sophiastyle17@gmail.com', password: 'ClaimedPassword1' },
+    { email: 'sophiastyle@gmail.com', password: 'ClaimedPassword1' },
     undefined,
     {}
   );
@@ -65,7 +65,7 @@ test('verifyAdminLogin checks email + password, honors env override, and support
   assert.equal(badEmail.ok, false);
 
   const badPass = auth.verifyAdminLogin(
-    { email: 'sophiastyle17@gmail.com', password: 'WrongPassword' },
+    { email: 'sophiastyle@gmail.com', password: 'WrongPassword' },
     claimed.credential,
     {}
   );
@@ -73,7 +73,7 @@ test('verifyAdminLogin checks email + password, honors env override, and support
 
   // Valid login succeeds
   const login = auth.verifyAdminLogin(
-    { email: 'SophiaStyle17@gmail.com', password: 'ClaimedPassword1' },
+    { email: 'SophiaStyle@gmail.com', password: 'ClaimedPassword1' },
     claimed.credential,
     {}
   );
@@ -81,7 +81,7 @@ test('verifyAdminLogin checks email + password, honors env override, and support
   if (!login.ok) return;
 
   assert.deepEqual(auth.verifyBearerHeader(`Bearer ${login.token}`), {
-    email: 'sophiastyle17@gmail.com',
+    email: 'sophiastyle@gmail.com',
     role: 'admin',
   });
 
@@ -91,16 +91,57 @@ test('verifyAdminLogin checks email + password, honors env override, and support
 
   // Env password overrides claimed fallback hash
   const envOverrideFail = auth.verifyAdminLogin(
-    { email: 'sophiastyle17@gmail.com', password: 'ClaimedPassword1' },
+    { email: 'sophiastyle@gmail.com', password: 'ClaimedPassword1' },
     claimed.credential,
-    { ADMIN_EMAIL: 'sophiastyle17@gmail.com', ADMIN_PASSWORD: 'EnvOverridePassword9' }
+    { ADMIN_EMAIL: 'sophiastyle@gmail.com', ADMIN_PASSWORD: 'EnvOverridePassword9' }
   );
   assert.equal(envOverrideFail.ok, false);
 
   const envOverrideOk = auth.verifyAdminLogin(
-    { email: 'sophiastyle17@gmail.com', password: 'EnvOverridePassword9' },
+    { email: 'sophiastyle@gmail.com', password: 'EnvOverridePassword9' },
     claimed.credential,
-    { ADMIN_EMAIL: 'sophiastyle17@gmail.com', ADMIN_PASSWORD: 'EnvOverridePassword9' }
+    { ADMIN_EMAIL: 'sophiastyle@gmail.com', ADMIN_PASSWORD: 'EnvOverridePassword9' }
   );
   assert.equal(envOverrideOk.ok, true);
+});
+
+test('updateCredential rotates saved admin email and scrypt password hash securely', () => {
+  const auth = createAdminAuthService({ sessionSecret: 'unit-test-secret' });
+  const claimed = auth.claimFirstRunCredential(
+    { email: 'old-admin@example.com', password: 'InitialPassword1' },
+    undefined,
+    {}
+  );
+  assert.equal(claimed.ok, true);
+  if (!claimed.ok) return;
+
+  const wrongCurrent = auth.updateCredential(
+    { currentPassword: 'WrongPassword1', newEmail: 'sophiastyle@gmail.com', newPassword: 'UpdatedPassword9!' },
+    claimed.credential,
+    {}
+  );
+  assert.equal(wrongCurrent.ok, false);
+
+  const envBlocked = auth.updateCredential(
+    { currentPassword: 'InitialPassword1', newEmail: 'sophiastyle@gmail.com', newPassword: 'UpdatedPassword9!' },
+    claimed.credential,
+    { ADMIN_EMAIL: 'sophiastyle@gmail.com', ADMIN_PASSWORD: 'EnvPassword9!' }
+  );
+  assert.equal(envBlocked.ok, false);
+
+  const updated = auth.updateCredential(
+    { currentPassword: 'InitialPassword1', newEmail: 'sophiastyle@gmail.com', newPassword: 'UpdatedPassword9!' },
+    claimed.credential,
+    {}
+  );
+  assert.equal(updated.ok, true);
+  if (!updated.ok) return;
+
+  assert.equal(updated.admin.email, 'sophiastyle@gmail.com');
+  const loginWithNew = auth.verifyAdminLogin(
+    { email: 'sophiastyle@gmail.com', password: 'UpdatedPassword9!' },
+    updated.credential,
+    {}
+  );
+  assert.equal(loginWithNew.ok, true);
 });

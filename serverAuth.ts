@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { AdminCredential } from './src/types/store.ts';
 
-export const DEFAULT_ADMIN_EMAIL = 'sophiastyle17@gmail.com';
+export const DEFAULT_ADMIN_EMAIL = 'sophiastyle@gmail.com';
 const DEFAULT_SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 
 export function hashPassword(password: string): string {
@@ -211,10 +211,81 @@ export function createAdminAuthService(options?: {
     };
   };
 
+  const updateCredential = (
+    input: { currentPassword?: string; newEmail?: string; newPassword?: string },
+    savedCredential?: AdminCredential,
+    env: AdminAuthEnv = process.env
+  ):
+    | {
+        ok: true;
+        credential: AdminCredential;
+        token: string;
+        admin: { email: string; role: 'admin' };
+      }
+    | { ok: false; status: number; error: string } => {
+    const status = getStatus(savedCredential, env);
+    if (status.hasEnvPassword) {
+      return {
+        ok: false,
+        status: 409,
+        error:
+          'Admin credentials are controlled by ADMIN_EMAIL and ADMIN_PASSWORD environment secrets. Update them in Settings -> Secrets.',
+      };
+    }
+    if (!savedCredential?.passwordHash) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'Admin credentials have not been initialized yet.',
+      };
+    }
+
+    const currentPassword = typeof input.currentPassword === 'string' ? input.currentPassword : '';
+    if (!verifyPasswordHash(currentPassword, savedCredential.passwordHash)) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Current password is incorrect.',
+      };
+    }
+
+    const cleanEmail = (input.newEmail || status.configuredEmail).trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Please enter a valid admin email address.',
+      };
+    }
+
+    const nextPassword = typeof input.newPassword === 'string' ? input.newPassword : '';
+    if (nextPassword && nextPassword.length < 8) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'New admin password must be at least 8 characters long.',
+      };
+    }
+
+    const credential: AdminCredential = {
+      email: cleanEmail,
+      passwordHash: nextPassword ? hashPassword(nextPassword) : savedCredential.passwordHash,
+      updatedAt: new Date().toISOString(),
+    };
+    const token = issueToken(cleanEmail);
+    return {
+      ok: true,
+      credential,
+      token,
+      admin: { email: cleanEmail, role: 'admin' },
+    };
+  };
+
   return {
     getStatus,
     claimFirstRunCredential,
     verifyAdminLogin,
+    updateCredential,
     verifyBearerHeader,
     revokeBearerHeader,
   };

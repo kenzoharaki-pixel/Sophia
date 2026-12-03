@@ -130,7 +130,7 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
                 autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder={configuredEmail || 'sophiastyle17@gmail.com'}
+                placeholder={configuredEmail || 'sophiastyle@gmail.com'}
                 className="mt-1.5 h-11 w-full border border-[#ECCFD7] bg-[#FCEEF2] px-3.5 text-sm text-[#1E1417] focus:border-[#1E1417] focus:outline-none"
               />
             </div>
