@@ -151,6 +151,7 @@ interface AdminDashboardProps {
     newEmail: string;
     newPassword: string;
   }) => Promise<{ ok: boolean; error?: string }>;
+  onResetAdminCredentials?: () => Promise<{ ok: boolean; error?: string }>;
   onAdminLogout: () => Promise<void> | void;
 }
 
@@ -183,6 +184,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   adminEmail,
   hasEnvPassword = false,
   onUpdateAdminCredentials,
+  onResetAdminCredentials,
   onAdminLogout,
 }) => {
   const [tab, setTab] = useState<AdminTab>('products');
@@ -295,6 +297,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [credNewPw, setCredNewPw] = useState('');
   const [credError, setCredError] = useState('');
   const [credSaving, setCredSaving] = useState(false);
+  const [confirmResetCred, setConfirmResetCred] = useState(false);
 
   useEffect(() => {
     if (adminEmail) {
@@ -1583,13 +1586,53 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       {credError}
                     </p>
                   )}
-                  <button
-                    type="submit"
-                    disabled={credSaving}
-                    className="h-10 border border-[#1E1417] bg-[#1E1417] px-6 text-xs font-medium tracking-[0.12em] text-white uppercase hover:bg-[#3A272D] disabled:opacity-60"
-                  >
-                    {credSaving ? 'Saving...' : 'Update Admin Login'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="submit"
+                      disabled={credSaving}
+                      className="h-10 border border-[#1E1417] bg-[#1E1417] px-6 text-xs font-medium tracking-[0.12em] text-white uppercase hover:bg-[#3A272D] disabled:opacity-60"
+                    >
+                      {credSaving ? 'Saving...' : 'Update Admin Login'}
+                    </button>
+                    {onResetAdminCredentials && !confirmResetCred && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResetCred(true)}
+                        className="h-10 border border-[#8C233B] bg-[#FFF7F9] px-5 text-xs font-medium tracking-[0.12em] text-[#8C233B] uppercase hover:bg-[#8C233B] hover:text-white"
+                      >
+                        Remove Password &amp; Re-register
+                      </button>
+                    )}
+                    {onResetAdminCredentials && confirmResetCred && (
+                      <div className="flex flex-wrap items-center gap-2 border border-[#8C233B]/40 bg-[#FCEEF2] px-3 py-2">
+                        <span className="text-xs text-[#8C233B]">
+                          Clear password and log out to register a new one?
+                        </span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setCredSaving(true);
+                            const res = await onResetAdminCredentials();
+                            setCredSaving(false);
+                            if (!res.ok) {
+                              setCredError(res.error || 'Could not remove admin password.');
+                              setConfirmResetCred(false);
+                            }
+                          }}
+                          className="bg-[#8C233B] px-3 py-1.5 text-[11px] font-medium tracking-[0.1em] text-white uppercase hover:bg-[#6E1A2D]"
+                        >
+                          Confirm Remove
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmResetCred(false)}
+                          className="border border-[#ECCFD7] bg-white px-3 py-1.5 text-[11px] font-medium tracking-[0.1em] text-[#1E1417] uppercase"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </form>
               )}
             </div>

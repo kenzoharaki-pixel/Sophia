@@ -49,20 +49,17 @@ export function createAdminAuthService(options?: {
 
   const activeSessions = new Map<string, { email: string; expiresAt: number }>();
 
-  const getStatus = (savedCredential?: AdminCredential, env: AdminAuthEnv = process.env) => {
-    const envPassword = (env.ADMIN_PASSWORD || '').trim();
-    const envEmail = (env.ADMIN_EMAIL || '').trim().toLowerCase();
+  const getStatus = (savedCredential?: AdminCredential) => {
     const savedEmail = (savedCredential?.email || '').trim().toLowerCase();
-    const configuredEmail = envEmail || savedEmail || DEFAULT_ADMIN_EMAIL;
-    const hasEnvPassword = envPassword.length > 0;
+    const configuredEmail = savedEmail || DEFAULT_ADMIN_EMAIL;
     const hasSavedHash = Boolean(savedCredential?.passwordHash);
-    const configured = hasEnvPassword || hasSavedHash;
+    const configured = hasSavedHash;
 
     return {
       configured,
       setupRequired: !configured,
       configuredEmail,
-      hasEnvPassword,
+      hasEnvPassword: false,
     };
   };
 
@@ -115,8 +112,7 @@ export function createAdminAuthService(options?: {
 
   const claimFirstRunCredential = (
     input: { email?: string; password?: string },
-    savedCredential?: AdminCredential,
-    env: AdminAuthEnv = process.env
+    savedCredential?: AdminCredential
   ):
     | {
         ok: true;
@@ -125,7 +121,7 @@ export function createAdminAuthService(options?: {
         admin: { email: string; role: 'admin' };
       }
     | { ok: false; status: number; error: string } => {
-    const status = getStatus(savedCredential, env);
+    const status = getStatus(savedCredential);
     if (status.configured) {
       return {
         ok: false,
@@ -136,13 +132,9 @@ export function createAdminAuthService(options?: {
 
     const cleanEmail = (input.email || DEFAULT_ADMIN_EMAIL).trim().toLowerCase();
     const password = typeof input.password === 'string' ? input.password : '';
-    const envEmail = (env.ADMIN_EMAIL || '').trim().toLowerCase();
 
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return { ok: false, status: 400, error: 'Please enter a valid admin email address.' };
-    }
-    if (envEmail && cleanEmail !== envEmail) {
-      return { ok: false, status: 400, error: 'Admin email must match the configured account.' };
     }
     if (password.length < 8) {
       return {
@@ -168,32 +160,25 @@ export function createAdminAuthService(options?: {
 
   const verifyAdminLogin = (
     input: { email?: string; password?: string },
-    savedCredential?: AdminCredential,
-    env: AdminAuthEnv = process.env
+    savedCredential?: AdminCredential
   ):
     | { ok: true; token: string; admin: { email: string; role: 'admin' } }
     | { ok: false; status: number; error: string; setupRequired?: boolean } => {
-    const status = getStatus(savedCredential, env);
-    if (!status.configured) {
+    const status = getStatus(savedCredential);
+    if (!status.configured || !savedCredential?.passwordHash) {
       return {
         ok: false,
         status: 409,
         setupRequired: true,
-        error: 'Admin password is not configured yet. Complete initial setup first.',
+        error: 'No admin password is registered yet. Please register one manually.',
       };
     }
 
     const submittedEmail = (input.email || '').trim().toLowerCase();
     const submittedPassword = typeof input.password === 'string' ? input.password : '';
-    const envPassword = (env.ADMIN_PASSWORD || '').trim();
 
     const emailMatches = timingSafeEqualStrings(submittedEmail, status.configuredEmail);
-    let passwordMatches = false;
-    if (envPassword.length > 0) {
-      passwordMatches = timingSafeEqualStrings(submittedPassword, envPassword);
-    } else if (savedCredential?.passwordHash) {
-      passwordMatches = verifyPasswordHash(submittedPassword, savedCredential.passwordHash);
-    }
+    const passwordMatches = verifyPasswordHash(submittedPassword, savedCredential.passwordHash);
 
     if (!emailMatches || !passwordMatches) {
       return {
@@ -213,8 +198,7 @@ export function createAdminAuthService(options?: {
 
   const updateCredential = (
     input: { currentPassword?: string; newEmail?: string; newPassword?: string },
-    savedCredential?: AdminCredential,
-    env: AdminAuthEnv = process.env
+    savedCredential?: AdminCredential
   ):
     | {
         ok: true;
@@ -223,20 +207,12 @@ export function createAdminAuthService(options?: {
         admin: { email: string; role: 'admin' };
       }
     | { ok: false; status: number; error: string } => {
-    const status = getStatus(savedCredential, env);
-    if (status.hasEnvPassword) {
-      return {
-        ok: false,
-        status: 409,
-        error:
-          'Admin credentials are controlled by ADMIN_EMAIL and ADMIN_PASSWORD environment secrets. Update them in Settings -> Secrets.',
-      };
-    }
+    const status = getStatus(savedCredential);
     if (!savedCredential?.passwordHash) {
       return {
         ok: false,
         status: 409,
-        error: 'Admin credentials have not been initialized yet.',
+        error: 'Admin credentials have not been registered yet.',
       };
     }
 

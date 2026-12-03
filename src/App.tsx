@@ -494,6 +494,28 @@ export default function App() {
     }
   };
 
+  const handleResetAdminCredentials = async (): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const res = await adminFetch('/api/admin/auth/credentials', {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        return { ok: false, error: data.error || 'Could not remove admin password.' };
+      }
+      clearAdminSession('Admin password removed. You can now register a new password.');
+      setAdminAuthStatus({
+        configured: false,
+        setupRequired: true,
+        configuredEmail: 'sophiastyle@gmail.com',
+        hasEnvPassword: false,
+      });
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Network error while removing admin password.' };
+    }
+  };
+
   const handleAdminLogout = async () => {
     const tokenToRevoke = adminToken;
     clearAdminSession('Logged out of Admin Console.');
@@ -948,6 +970,7 @@ export default function App() {
             adminEmail={adminEmail || undefined}
             hasEnvPassword={adminAuthStatus.hasEnvPassword}
             onUpdateAdminCredentials={handleUpdateAdminCredentials}
+            onResetAdminCredentials={handleResetAdminCredentials}
             onAdminLogout={handleAdminLogout}
           />
         );

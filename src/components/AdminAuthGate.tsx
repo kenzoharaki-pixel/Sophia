@@ -99,14 +99,14 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
           {loadingStatus
             ? 'Admin Console'
             : setupRequired
-              ? 'Initial Admin Setup'
+              ? 'Register Admin Password'
               : 'Admin Sign In'}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-[#665156]">
           {loadingStatus
             ? 'Verifying administrator console status...'
             : setupRequired
-              ? `Claim administrator access for ${configuredEmail} to manage products, orders, and storefront content. Once saved, this setup locks automatically.`
+              ? 'No admin password is currently set. Enter your admin email and register a new password manually to manage the store. Setup locks automatically once saved.'
               : 'Sign in with your administrator email and password to access and edit the store.'}
         </p>
 
@@ -205,7 +205,7 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
               {submitting
                 ? 'Verifying...'
                 : setupRequired
-                  ? 'Set Password & Enter Admin'
+                  ? 'Register Password & Enter Admin'
                   : 'Log In to Admin'}
             </button>
           </form>

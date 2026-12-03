@@ -239,6 +239,13 @@ async function startServer() {
     });
   });
 
+  app.delete('/api/admin/auth/credentials', requireAdmin, (req, res) => {
+    delete store.adminCredential;
+    saveStore(store);
+    adminAuth.revokeBearerHeader(req.headers.authorization);
+    res.json({ ok: true, setupRequired: true });
+  });
+
   app.post('/api/admin/auth/logout', (req, res) => {
     adminAuth.revokeBearerHeader(req.headers.authorization);
     res.json({ ok: true });
