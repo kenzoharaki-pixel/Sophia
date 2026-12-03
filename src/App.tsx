@@ -73,12 +73,13 @@ export default function App() {
     configuredEmail: string;
     hasEnvPassword: boolean;
   }>({
-    configured: true,
+    configured: false,
     setupRequired: false,
     configuredEmail: 'sophiastyle@gmail.com',
     hasEnvPassword: false,
   });
   const [adminStatusLoading, setAdminStatusLoading] = useState(true);
+  const [adminOpening, setAdminOpening] = useState(false);
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -494,6 +495,41 @@ export default function App() {
     }
   };
 
+  // Auto-enter Admin Dashboard directly when no admin security email/password is configured yet
+  useEffect(() => {
+    if (
+      route.path !== '/admin' ||
+      adminStatusLoading ||
+      adminToken ||
+      !adminAuthStatus.setupRequired
+    ) {
+      setAdminOpening(false);
+      return;
+    }
+    let active = true;
+    setAdminOpening(true);
+    fetch('/api/admin/auth/enter-open', { method: 'POST' })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return res.json();
+      })
+      .then(async (data) => {
+        if (!active || !data?.token) return;
+        setAdminOpening(false);
+        setAdminToken(data.token);
+        setAdminEmail(null);
+        await loadAdminOverview(data.token);
+      })
+      .catch(() => {})
+      .finally(() => {
+        setAdminOpening(false);
+      });
+    return () => {
+      active = false;
+      setAdminOpening(false);
+    };
+  }, [route.path, adminStatusLoading, adminToken, adminAuthStatus.setupRequired, loadAdminOverview]);
+
   const handleResetAdminCredentials = async (): Promise<{ ok: boolean; error?: string }> => {
     try {
       const res = await adminFetch('/api/admin/auth/credentials', {
@@ -503,13 +539,22 @@ export default function App() {
         const data = await res.json().catch(() => ({}));
         return { ok: false, error: data.error || 'Could not remove admin password.' };
       }
-      clearAdminSession('Admin password removed. You can now register a new password.');
+      setAdminEmail(null);
       setAdminAuthStatus({
         configured: false,
         setupRequired: true,
         configuredEmail: 'sophiastyle@gmail.com',
         hasEnvPassword: false,
       });
+      const openRes = await fetch('/api/admin/auth/enter-open', { method: 'POST' });
+      if (openRes.ok) {
+        const openData = await openRes.json();
+        setAdminToken(openData.token);
+        await loadAdminOverview(openData.token);
+      } else {
+        clearAdminSession();
+      }
+      notify('Admin password removed. Direct admin entry is active.');
       return { ok: true };
     } catch {
       return { ok: false, error: 'Network error while removing admin password.' };
@@ -518,12 +563,16 @@ export default function App() {
 
   const handleAdminLogout = async () => {
     const tokenToRevoke = adminToken;
+    const wasConfigured = adminAuthStatus.configured;
     clearAdminSession('Logged out of Admin Console.');
     if (tokenToRevoke) {
       await fetch('/api/admin/auth/logout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${tokenToRevoke}` },
       }).catch(() => {});
+    }
+    if (!wasConfigured) {
+      navigate('#/home');
     }
   };
 
@@ -931,6 +980,15 @@ export default function App() {
         return <PolicyPage type="privacy" />;
       case '/admin':
         if (!adminToken) {
+          if (adminStatusLoading || adminOpening || adminAuthStatus.setupRequired) {
+            return (
+              <div className="mx-auto max-w-[540px] px-4 py-16 text-center">
+                <div className="border border-[#ECCFD7] bg-[#FFF7F9] px-6 py-10 text-xs tracking-[0.14em] text-[#665156] uppercase">
+                  Opening Admin Console...
+                </div>
+              </div>
+            );
+          }
           return (
             <AdminAuthGate
               setupRequired={adminAuthStatus.setupRequired}
@@ -968,7 +1026,10 @@ export default function App() {
             onPrintReceipt={(order) => setReceiptOrder(order)}
             onResetDemo={handleResetDemo}
             adminEmail={adminEmail || undefined}
+            configuredAdminEmail={adminAuthStatus.configuredEmail}
+            adminSecurityEnabled={adminAuthStatus.configured}
             hasEnvPassword={adminAuthStatus.hasEnvPassword}
+            onEnableAdminSecurity={handleAdminSetup}
             onUpdateAdminCredentials={handleUpdateAdminCredentials}
             onResetAdminCredentials={handleResetAdminCredentials}
             onAdminLogout={handleAdminLogout}

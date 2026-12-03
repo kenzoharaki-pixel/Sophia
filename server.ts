@@ -179,6 +179,19 @@ async function startServer() {
     });
   });
 
+  app.post('/api/admin/auth/enter-open', (_req, res) => {
+    const result = adminAuth.enterOpenSession(store.adminCredential);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({
+      token: result.token,
+      admin: result.admin,
+      setupRequired: true,
+    });
+  });
+
   app.post('/api/admin/auth/setup', (req, res) => {
     const { email, password } = (req.body || {}) as { email?: string; password?: string };
     const result = adminAuth.claimFirstRunCredential(

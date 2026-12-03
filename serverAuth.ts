@@ -149,12 +149,34 @@ export function createAdminAuthService(options?: {
       passwordHash: hashPassword(password),
       updatedAt: new Date().toISOString(),
     };
+    activeSessions.clear();
     const token = issueToken(cleanEmail);
     return {
       ok: true,
       credential,
       token,
       admin: { email: cleanEmail, role: 'admin' },
+    };
+  };
+
+  const enterOpenSession = (
+    savedCredential?: AdminCredential
+  ):
+    | { ok: true; token: string; admin: { email: string; role: 'admin' } }
+    | { ok: false; status: number; error: string } => {
+    const status = getStatus(savedCredential);
+    if (status.configured) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'Admin security is enabled. Please sign in.',
+      };
+    }
+    const token = issueToken(status.configuredEmail);
+    return {
+      ok: true,
+      token,
+      admin: { email: status.configuredEmail, role: 'admin' },
     };
   };
 
@@ -170,7 +192,7 @@ export function createAdminAuthService(options?: {
         ok: false,
         status: 409,
         setupRequired: true,
-        error: 'No admin password is registered yet. Please register one manually.',
+        error: 'No admin password is registered yet. Enter admin directly to set one.',
       };
     }
 
@@ -259,6 +281,7 @@ export function createAdminAuthService(options?: {
 
   return {
     getStatus,
+    enterOpenSession,
     claimFirstRunCredential,
     verifyAdminLogin,
     updateCredential,

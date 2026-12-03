@@ -17,12 +17,17 @@ test('hashPassword and verifyPasswordHash verify scrypt digests with random salt
   assert.equal(verifyPasswordHash(samplePass, 'invalid-format'), false);
 });
 
-test('claimFirstRunCredential claims once when unset and locks afterwards', () => {
+test('enterOpenSession grants direct access only before credentials are configured and locks afterwards', () => {
   const auth = createAdminAuthService({ sessionSecret: 'unit-test-secret' });
   const initialStatus = auth.getStatus(undefined);
   assert.equal(initialStatus.configured, false);
   assert.equal(initialStatus.setupRequired, true);
   assert.equal(initialStatus.configuredEmail, 'sophiastyle@gmail.com');
+
+  const openEntry = auth.enterOpenSession(undefined);
+  assert.equal(openEntry.ok, true);
+  if (!openEntry.ok) return;
+  assert.ok(auth.verifyBearerHeader(`Bearer ${openEntry.token}`));
 
   const claim = auth.claimFirstRunCredential(
     { email: 'sophiastyle@gmail.com', password: 'UnitTestPassword123' },
@@ -33,6 +38,15 @@ test('claimFirstRunCredential claims once when unset and locks afterwards', () =
 
   assert.equal(claim.admin.email, 'sophiastyle@gmail.com');
   assert.ok(auth.verifyBearerHeader(`Bearer ${claim.token}`));
+  // Pre-existing open-mode token is revoked when credentials are configured
+  assert.equal(auth.verifyBearerHeader(`Bearer ${openEntry.token}`), null);
+
+  // Direct open entry must now reject with 409 Conflict
+  const blockedOpen = auth.enterOpenSession(claim.credential);
+  assert.equal(blockedOpen.ok, false);
+  if (!blockedOpen.ok) {
+    assert.equal(blockedOpen.status, 409);
+  }
 
   // Subsequent setup attempt must lock with 409 Conflict
   const secondClaim = auth.claimFirstRunCredential(
