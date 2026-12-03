@@ -3,12 +3,14 @@ import { DEFAULT_SITE_LOGO } from '../data/seedData';
 
 interface FooterProps {
   logoUrl?: string;
+  isAdminSignedIn?: boolean;
   onNavigate: (hash: string) => void;
   onSubscribeNewsletter: (email: string) => Promise<boolean>;
 }
 
 export const Footer: React.FC<FooterProps> = ({
   logoUrl = DEFAULT_SITE_LOGO,
+  isAdminSignedIn = false,
   onNavigate,
   onSubscribeNewsletter,
 }) => {
@@ -150,11 +152,13 @@ export const Footer: React.FC<FooterProps> = ({
                   Privacy Policy
                 </a>
               </li>
-              <li>
-                <a href="#/admin" onClick={(e) => linkClick(e, '#/admin')} className="hover:text-white">
-                  Admin Console
-                </a>
-              </li>
+              {isAdminSignedIn && (
+                <li>
+                  <a href="#/admin" onClick={(e) => linkClick(e, '#/admin')} className="hover:text-white">
+                    Admin Console
+                  </a>
+                </li>
+              )}
             </ul>
           </div>
         </div>

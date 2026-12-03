@@ -953,6 +953,7 @@ export default function App() {
 
       <Footer
         logoUrl={resolvedPhotos.siteLogo}
+        isAdminSignedIn={Boolean(adminToken)}
         onNavigate={navigate}
         onSubscribeNewsletter={handleSubscribeNewsletter}
       />

@@ -127,24 +127,24 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Zone 3: Primary Action & Client Utility Controls */}
           <div className="flex items-center gap-1 sm:gap-3 lg:gap-4 shrink-0">
-            <a
-              href="#/admin"
-              onClick={(e) => handleNavClick(e, '#/admin')}
-              aria-label={isAdminSignedIn ? 'Admin console (signed in)' : 'Admin console'}
-              className={`hidden sm:inline-flex items-center gap-1.5 text-xs font-medium tracking-[0.12em] uppercase whitespace-nowrap shrink-0 transition-colors ${
-                currentPath === '/admin'
-                  ? 'text-[#1E1417] underline underline-offset-4'
-                  : 'text-[#665156] hover:text-[#1E1417]'
-              }`}
-            >
-              {isAdminSignedIn && (
+            {isAdminSignedIn && (
+              <a
+                href="#/admin"
+                onClick={(e) => handleNavClick(e, '#/admin')}
+                aria-label="Admin console (signed in)"
+                className={`hidden sm:inline-flex items-center gap-1.5 text-xs font-medium tracking-[0.12em] uppercase whitespace-nowrap shrink-0 transition-colors ${
+                  currentPath === '/admin'
+                    ? 'text-[#1E1417] underline underline-offset-4'
+                    : 'text-[#665156] hover:text-[#1E1417]'
+                }`}
+              >
                 <span
                   className="h-1.5 w-1.5 rounded-full bg-[#254E3A]"
                   aria-hidden="true"
                 />
-              )}
-              Admin
-            </a>
+                Admin
+              </a>
+            )}
             <button
               type="button"
               onClick={onOpenSearch}
@@ -255,9 +255,11 @@ export const Header: React.FC<HeaderProps> = ({
                 <a href="#/contact" onClick={(e) => handleNavClick(e, '#/contact')} className="py-1 text-[#665156]">
                   Contact Us
                 </a>
-                <a href="#/admin" onClick={(e) => handleNavClick(e, '#/admin')} className="py-1 text-[#665156]">
-                  Admin Console
-                </a>
+                {isAdminSignedIn && (
+                  <a href="#/admin" onClick={(e) => handleNavClick(e, '#/admin')} className="py-1 text-[#665156]">
+                    Admin Console
+                  </a>
+                )}
               </nav>
             </div>
 
