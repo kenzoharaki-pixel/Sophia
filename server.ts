@@ -114,8 +114,10 @@ function loadStore(): StoreSnapshot {
         deliverySettings: mergedDeliverySettings,
         newsletterSubscribers: parsed.newsletterSubscribers ?? [],
         inquiries: parsed.inquiries ?? [],
-        adminCredential: parsed.adminCredential,
       };
+      if (parsed.adminCredential) {
+        migrated = true;
+      }
       if (migrated) {
         saveStore(snapshot);
       }
@@ -165,22 +167,26 @@ async function startServer() {
   const httpServer = http.createServer(app);
   app.use(express.json({ limit: '10mb' }));
 
-  // Admin Auth Status, First-Run Setup, Login, Logout & Overview
+  // Admin Auth Status & Direct Session Entry
   app.get('/api/admin/auth/status', (req, res) => {
-    const status = adminAuth.getStatus(store.adminCredential);
+    const status = adminAuth.getStatus(undefined);
     const admin = adminAuth.verifyBearerHeader(req.headers.authorization);
     res.json({
-      configured: status.configured,
-      setupRequired: status.setupRequired,
+      configured: false,
+      setupRequired: true,
       configuredEmail: status.configuredEmail,
-      hasEnvPassword: status.hasEnvPassword,
+      hasEnvPassword: false,
       authenticated: Boolean(admin),
       admin,
     });
   });
 
   app.post('/api/admin/auth/enter-open', (_req, res) => {
-    const result = adminAuth.enterOpenSession(store.adminCredential);
+    if (store.adminCredential) {
+      delete store.adminCredential;
+      saveStore(store);
+    }
+    const result = adminAuth.enterOpenSession(undefined);
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
       return;
@@ -188,7 +194,7 @@ async function startServer() {
     res.json({
       token: result.token,
       admin: result.admin,
-      setupRequired: true,
+      setupRequired: false,
     });
   });
 

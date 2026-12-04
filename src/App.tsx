@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccountPage } from './components/AccountPage';
-import { AdminAuthGate } from './components/AdminAuthGate';
 import { AdminDashboard } from './components/AdminDashboard';
 import { CartDrawer } from './components/CartDrawer';
 import { CheckoutPage } from './components/CheckoutPage';
@@ -20,7 +19,6 @@ import {
   DEFAULT_PRODUCTS,
 } from './data/seedData';
 import type {
-  AdminAuthStatus,
   CartItem,
   CategoryName,
   CheckoutFormInput,
@@ -66,20 +64,6 @@ export default function App() {
   );
   // Admin session token held strictly in React state memory (never localStorage/sessionStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
-  const [adminEmail, setAdminEmail] = useState<string | null>(null);
-  const [adminAuthStatus, setAdminAuthStatus] = useState<{
-    configured: boolean;
-    setupRequired: boolean;
-    configuredEmail: string;
-    hasEnvPassword: boolean;
-  }>({
-    configured: false,
-    setupRequired: false,
-    configuredEmail: 'sophiastyle@gmail.com',
-    hasEnvPassword: false,
-  });
-  const [adminStatusLoading, setAdminStatusLoading] = useState(true);
-  const [adminOpening, setAdminOpening] = useState(false);
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -139,7 +123,7 @@ export default function App() {
     }
   }, [currentUser]);
 
-  // Load persisted store & admin auth status from Express backend
+  // Load persisted store from Express backend
   useEffect(() => {
     let active = true;
     fetch('/api/bootstrap')
@@ -153,22 +137,6 @@ export default function App() {
       })
       .catch(() => {
         // Fallback to seed data silently if API unavailable
-      });
-
-    fetch('/api/admin/auth/status')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((status: AdminAuthStatus | null) => {
-        if (!active || !status) return;
-        setAdminAuthStatus({
-          configured: Boolean(status.configured),
-          setupRequired: Boolean(status.setupRequired),
-          configuredEmail: status.configuredEmail || 'sophiastyle@gmail.com',
-          hasEnvPassword: Boolean(status.hasEnvPassword),
-        });
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setAdminStatusLoading(false);
       });
 
     return () => {
@@ -357,11 +325,10 @@ export default function App() {
     }
   };
 
-  // Admin Auth Helpers
+  // Admin Session Helpers (direct entry without sign-in screen)
   const clearAdminSession = useCallback(
     (message?: string) => {
       setAdminToken(null);
-      setAdminEmail(null);
       setOrders([]);
       setReturns([]);
       setUsers([]);
@@ -370,209 +337,95 @@ export default function App() {
     [notify]
   );
 
-  const loadAdminOverview = useCallback(
-    async (token: string) => {
-      const res = await fetch('/api/admin/overview', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.status === 401) {
-        clearAdminSession('Admin session expired. Please sign in again.');
-        return false;
-      }
-      if (!res.ok) return false;
+  const acquireAdminToken = useCallback(async (): Promise<string | null> => {
+    try {
+      const res = await fetch('/api/admin/auth/enter-open', { method: 'POST' });
+      if (!res.ok) return null;
       const data = await res.json();
-      if (Array.isArray(data.orders)) setOrders(data.orders);
-      if (Array.isArray(data.returns)) setReturns(data.returns);
-      if (Array.isArray(data.users)) setUsers(data.users);
-      return true;
-    },
-    [clearAdminSession]
-  );
+      if (!data?.token) return null;
+      setAdminToken(data.token);
+      return data.token as string;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const loadAdminOverview = useCallback(async (token: string) => {
+    const res = await fetch('/api/admin/overview', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    if (Array.isArray(data.orders)) setOrders(data.orders);
+    if (Array.isArray(data.returns)) setReturns(data.returns);
+    if (Array.isArray(data.users)) setUsers(data.users);
+    return true;
+  }, []);
 
   const adminFetch = useCallback(
     async (url: string, init: RequestInit = {}) => {
-      const headers = new Headers(init.headers);
-      if (adminToken) {
-        headers.set('Authorization', `Bearer ${adminToken}`);
+      let token = adminToken;
+      if (!token) {
+        token = await acquireAdminToken();
       }
-      const res = await fetch(url, { ...init, headers });
+      const headers = new Headers(init.headers);
+      if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+      let res = await fetch(url, { ...init, headers });
       if (res.status === 401) {
-        clearAdminSession('Admin session expired. Please sign in again.');
+        const refreshed = await acquireAdminToken();
+        if (refreshed) {
+          headers.set('Authorization', `Bearer ${refreshed}`);
+          res = await fetch(url, { ...init, headers });
+        }
       }
       return res;
     },
-    [adminToken, clearAdminSession]
+    [adminToken, acquireAdminToken]
   );
 
-  const handleAdminSetup = async (
-    email: string,
-    password: string
-  ): Promise<{ ok: boolean; error?: string }> => {
-    try {
-      const res = await fetch('/api/admin/auth/setup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        return { ok: false, error: data.error || 'Could not complete admin setup.' };
-      }
-      setAdminToken(data.token);
-      setAdminEmail(data.admin?.email || email);
-      setAdminAuthStatus({
-        configured: true,
-        setupRequired: false,
-        configuredEmail: data.admin?.email || email,
-        hasEnvPassword: false,
-      });
-      await loadAdminOverview(data.token);
-      notify(`Admin access configured for ${data.admin?.email || email}.`);
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'Network error during admin setup.' };
-    }
-  };
+  const adminTokenRef = useRef<string | null>(null);
+  adminTokenRef.current = adminToken;
 
-  const handleAdminLogin = async (
-    email: string,
-    password: string
-  ): Promise<{ ok: boolean; error?: string }> => {
-    try {
-      const res = await fetch('/api/admin/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        if (data.setupRequired) {
-          setAdminAuthStatus((prev) => ({ ...prev, configured: false, setupRequired: true }));
-        }
-        return { ok: false, error: data.error || 'Invalid admin email or password.' };
-      }
-      setAdminToken(data.token);
-      setAdminEmail(data.admin?.email || email);
-      setAdminAuthStatus((prev) => ({
-        ...prev,
-        configured: true,
-        setupRequired: false,
-      }));
-      await loadAdminOverview(data.token);
-      notify(`Signed in to Admin Console as ${data.admin?.email || email}.`);
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'Network error while signing in.' };
-    }
-  };
-
-  const handleUpdateAdminCredentials = async (payload: {
-    currentPassword: string;
-    newEmail: string;
-    newPassword: string;
-  }): Promise<{ ok: boolean; error?: string }> => {
-    try {
-      const res = await adminFetch('/api/admin/auth/credentials', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        return { ok: false, error: data.error || 'Could not update admin credentials.' };
-      }
-      setAdminToken(data.token);
-      const nextEmail = data.admin?.email || payload.newEmail.trim().toLowerCase();
-      setAdminEmail(nextEmail);
-      setAdminAuthStatus((prev) => ({
-        ...prev,
-        configuredEmail: nextEmail,
-      }));
-      notify(`Admin login updated to ${nextEmail}.`);
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'Network error while updating credentials.' };
-    }
-  };
-
-  // Auto-enter Admin Dashboard directly when no admin security email/password is configured yet
+  // Directly open Admin Dashboard session when visiting #/admin
   useEffect(() => {
-    if (
-      route.path !== '/admin' ||
-      adminStatusLoading ||
-      adminToken ||
-      !adminAuthStatus.setupRequired
-    ) {
-      setAdminOpening(false);
-      return;
-    }
+    if (route.path !== '/admin') return;
     let active = true;
-    setAdminOpening(true);
-    fetch('/api/admin/auth/enter-open', { method: 'POST' })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        return res.json();
-      })
-      .then(async (data) => {
-        if (!active || !data?.token) return;
-        setAdminOpening(false);
-        setAdminToken(data.token);
-        setAdminEmail(null);
-        await loadAdminOverview(data.token);
-      })
-      .catch(() => {})
-      .finally(() => {
-        setAdminOpening(false);
-      });
+    const open = async () => {
+      let token = adminTokenRef.current;
+      if (!token) {
+        try {
+          const res = await fetch('/api/admin/auth/enter-open', { method: 'POST' });
+          if (!res.ok || !active) return;
+          const data = await res.json();
+          if (!data?.token || !active) return;
+          token = data.token as string;
+          adminTokenRef.current = token;
+          setAdminToken(token);
+        } catch {
+          return;
+        }
+      }
+      if (!active || !token) return;
+      await loadAdminOverview(token);
+    };
+    open();
     return () => {
       active = false;
-      setAdminOpening(false);
     };
-  }, [route.path, adminStatusLoading, adminToken, adminAuthStatus.setupRequired, loadAdminOverview]);
-
-  const handleResetAdminCredentials = async (): Promise<{ ok: boolean; error?: string }> => {
-    try {
-      const res = await adminFetch('/api/admin/auth/credentials', {
-        method: 'DELETE',
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        return { ok: false, error: data.error || 'Could not remove admin password.' };
-      }
-      setAdminEmail(null);
-      setAdminAuthStatus({
-        configured: false,
-        setupRequired: true,
-        configuredEmail: 'sophiastyle@gmail.com',
-        hasEnvPassword: false,
-      });
-      const openRes = await fetch('/api/admin/auth/enter-open', { method: 'POST' });
-      if (openRes.ok) {
-        const openData = await openRes.json();
-        setAdminToken(openData.token);
-        await loadAdminOverview(openData.token);
-      } else {
-        clearAdminSession();
-      }
-      notify('Admin password removed. Direct admin entry is active.');
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'Network error while removing admin password.' };
-    }
-  };
+  }, [route.path, loadAdminOverview]);
 
   const handleAdminLogout = async () => {
-    const tokenToRevoke = adminToken;
-    const wasConfigured = adminAuthStatus.configured;
-    clearAdminSession('Logged out of Admin Console.');
+    const tokenToRevoke = adminTokenRef.current;
+    adminTokenRef.current = null;
+    clearAdminSession('Returned to storefront.');
+    navigate('#/home');
     if (tokenToRevoke) {
-      await fetch('/api/admin/auth/logout', {
+      fetch('/api/admin/auth/logout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${tokenToRevoke}` },
       }).catch(() => {});
-    }
-    if (!wasConfigured) {
-      navigate('#/home');
     }
   };
 
@@ -979,27 +832,6 @@ export default function App() {
       case '/privacy':
         return <PolicyPage type="privacy" />;
       case '/admin':
-        if (!adminToken) {
-          if (adminStatusLoading || adminOpening || adminAuthStatus.setupRequired) {
-            return (
-              <div className="mx-auto max-w-[540px] px-4 py-16 text-center">
-                <div className="border border-[#ECCFD7] bg-[#FFF7F9] px-6 py-10 text-xs tracking-[0.14em] text-[#665156] uppercase">
-                  Opening Admin Console...
-                </div>
-              </div>
-            );
-          }
-          return (
-            <AdminAuthGate
-              setupRequired={adminAuthStatus.setupRequired}
-              configuredEmail={adminAuthStatus.configuredEmail}
-              loadingStatus={adminStatusLoading}
-              onSetup={handleAdminSetup}
-              onLogin={handleAdminLogin}
-              onNavigate={navigate}
-            />
-          );
-        }
         return (
           <AdminDashboard
             products={products}
@@ -1025,13 +857,6 @@ export default function App() {
             onSaveDeliverySettings={handleSaveDeliverySettings}
             onPrintReceipt={(order) => setReceiptOrder(order)}
             onResetDemo={handleResetDemo}
-            adminEmail={adminEmail || undefined}
-            configuredAdminEmail={adminAuthStatus.configuredEmail}
-            adminSecurityEnabled={adminAuthStatus.configured}
-            hasEnvPassword={adminAuthStatus.hasEnvPassword}
-            onEnableAdminSecurity={handleAdminSetup}
-            onUpdateAdminCredentials={handleUpdateAdminCredentials}
-            onResetAdminCredentials={handleResetAdminCredentials}
             onAdminLogout={handleAdminLogout}
           />
         );

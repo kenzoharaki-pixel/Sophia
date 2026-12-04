@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image as ImageIcon, KeyRound, LogOut, MapPin, Plus, Printer, RotateCcw, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { Image as ImageIcon, LogOut, MapPin, Plus, Printer, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import {
   COLOR_SWATCH_HEX,
   DEFAULT_DISPLAY_PHOTOS,
@@ -144,17 +144,6 @@ interface AdminDashboardProps {
   onSaveDeliverySettings: (settings: DeliverySettings) => Promise<void>;
   onPrintReceipt: (order: Order) => void;
   onResetDemo: () => Promise<void>;
-  adminEmail?: string;
-  configuredAdminEmail?: string;
-  adminSecurityEnabled?: boolean;
-  hasEnvPassword?: boolean;
-  onEnableAdminSecurity?: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
-  onUpdateAdminCredentials?: (payload: {
-    currentPassword: string;
-    newEmail: string;
-    newPassword: string;
-  }) => Promise<{ ok: boolean; error?: string }>;
-  onResetAdminCredentials?: () => Promise<{ ok: boolean; error?: string }>;
   onAdminLogout: () => Promise<void> | void;
 }
 
@@ -184,13 +173,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onSaveDeliverySettings,
   onPrintReceipt,
   onResetDemo,
-  adminEmail,
-  configuredAdminEmail = 'sophiastyle@gmail.com',
-  adminSecurityEnabled = false,
-  hasEnvPassword = false,
-  onEnableAdminSecurity,
-  onUpdateAdminCredentials,
-  onResetAdminCredentials,
   onAdminLogout,
 }) => {
   const [tab, setTab] = useState<AdminTab>('products');
@@ -296,33 +278,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Daily Revenue Filter Date
   const [revenueDate, setRevenueDate] = useState<string>(() => getTodayDateString());
-
-  // Admin Login Credentials & Security Modal State
-  const [securityModalOpen, setSecurityModalOpen] = useState(false);
-  const [credEmail, setCredEmail] = useState(adminEmail || configuredAdminEmail || 'sophiastyle@gmail.com');
-  const [credCurrentPw, setCredCurrentPw] = useState('');
-  const [credNewPw, setCredNewPw] = useState('');
-  const [credConfirmPw, setCredConfirmPw] = useState('');
-  const [credError, setCredError] = useState('');
-  const [credSaving, setCredSaving] = useState(false);
-  const [confirmResetCred, setConfirmResetCred] = useState(false);
-
-  const openSecurityModal = () => {
-    setCredEmail(adminEmail || configuredAdminEmail || 'sophiastyle@gmail.com');
-    setCredCurrentPw('');
-    setCredNewPw('');
-    setCredConfirmPw('');
-    setCredError('');
-    setConfirmResetCred(false);
-    setSecurityModalOpen(true);
-  };
-
-  useEffect(() => {
-    const next = adminEmail || configuredAdminEmail;
-    if (next) {
-      setCredEmail(next);
-    }
-  }, [adminEmail, configuredAdminEmail]);
 
   useEffect(() => {
     setDeliveryDraft(deliverySettings);
@@ -478,27 +433,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div>
           <p className="text-xs tracking-[0.16em] text-[#665156] uppercase">
             Back-Office Console
-            {adminSecurityEnabled
-              ? ` · Protected (${adminEmail || configuredAdminEmail})`
-              : ' · Direct Entry Mode (No Password Set)'}
           </p>
           <h1 className="mt-1 font-serif text-4xl font-normal text-[#1E1417]">
             SOPHIA Admin Dashboard
           </h1>
         </div>
         <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={openSecurityModal}
-            className={`inline-flex h-10 items-center gap-1.5 border px-4 text-xs font-medium tracking-[0.12em] uppercase whitespace-nowrap ${
-              adminSecurityEnabled
-                ? 'border-[#1E1417] bg-[#FFF7F9] text-[#1E1417] hover:bg-[#1E1417] hover:text-white'
-                : 'border-[#8C233B] bg-[#8C233B] text-white hover:bg-[#6E1A2D]'
-            }`}
-          >
-            <ShieldCheck className="h-4 w-4" />
-            {adminSecurityEnabled ? 'Admin Security' : 'Set Admin Security'}
-          </button>
           <button
             type="button"
             onClick={openFlagshipModal}
@@ -536,29 +476,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             className="inline-flex h-10 items-center gap-1.5 border border-[#8C233B] bg-[#FFF7F9] px-4 text-xs font-medium tracking-[0.12em] text-[#8C233B] uppercase whitespace-nowrap hover:bg-[#8C233B] hover:text-white"
           >
             <LogOut className="h-4 w-4" />
-            {adminSecurityEnabled ? 'Log Out' : 'Exit Admin'}
+            Exit Admin
           </button>
         </div>
       </div>
-
-      {!adminSecurityEnabled && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border border-[#8C233B]/35 bg-[#FFF7F9] px-5 py-3.5">
-          <div className="flex items-center gap-2.5 text-sm text-[#1E1417]">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-[#8C233B]" />
-            <span>
-              Admin security is not set yet. Set an email and password inside Admin to protect
-              access to your console.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={openSecurityModal}
-            className="h-9 bg-[#1E1417] px-4 text-xs font-medium tracking-[0.12em] text-white uppercase whitespace-nowrap hover:bg-[#3A272D]"
-          >
-            Set Email &amp; Password
-          </button>
-        </div>
-      )}
 
       {/* KPI Strip */}
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -1410,7 +1331,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         )}
 
         {tab === 'cms' && (
-          <>
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -1532,193 +1452,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               Publish Storefront Changes
             </button>
           </form>
-
-          <div className="mt-6 max-w-2xl space-y-4 border border-[#ECCFD7] bg-[#FFF7F9] p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECCFD7] pb-3">
-              <div className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-[#1E1417]" />
-                <h2 className="font-serif text-2xl font-normal">
-                  Admin Security &amp; Login Credentials
-                </h2>
-              </div>
-              <span
-                className={`text-[11px] font-medium tracking-[0.12em] uppercase ${
-                  adminSecurityEnabled ? 'text-[#254E3A]' : 'text-[#8C233B]'
-                }`}
-              >
-                {adminSecurityEnabled ? 'Password Enabled' : 'No Password Set'}
-              </span>
-            </div>
-
-            {!adminSecurityEnabled ? (
-              <div className="space-y-4">
-                <p className="text-sm text-[#665156]">
-                  Admin currently opens directly without requiring an email or password. Set an
-                  admin email and password below whenever you want to lock the console.
-                </p>
-                <button
-                  type="button"
-                  onClick={openSecurityModal}
-                  className="inline-flex h-10 items-center gap-2 bg-[#1E1417] px-6 text-xs font-medium tracking-[0.12em] text-white uppercase hover:bg-[#3A272D]"
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  Set Admin Email &amp; Password
-                </button>
-              </div>
-            ) : (
-              <>
-                <p className="text-sm text-[#665156]">
-                  Active admin email:{' '}
-                  <span className="font-medium text-[#1E1417]">
-                    {adminEmail || configuredAdminEmail || 'sophiastyle@gmail.com'}
-                  </span>
-                </p>
-                {hasEnvPassword ? (
-                  <div className="border border-[#ECCFD7] bg-[#FCEEF2] p-4 text-xs leading-relaxed text-[#665156]">
-                    Admin login email and password are managed by your{' '}
-                    <span className="font-medium text-[#1E1417]">ADMIN_EMAIL</span> and{' '}
-                    <span className="font-medium text-[#1E1417]">ADMIN_PASSWORD</span> secrets in{' '}
-                    <span className="font-medium text-[#1E1417]">Settings &rarr; Secrets</span>.
-                    Update those secrets to change your login credentials.
-                  </div>
-                ) : (
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      if (!onUpdateAdminCredentials) return;
-                      setCredError('');
-                      if (credNewPw && credNewPw.length < 8) {
-                        setCredError('New password must be at least 8 characters long.');
-                        return;
-                      }
-                      setCredSaving(true);
-                      try {
-                        const res = await onUpdateAdminCredentials({
-                          currentPassword: credCurrentPw,
-                          newEmail: credEmail.trim(),
-                          newPassword: credNewPw,
-                        });
-                        if (!res.ok) {
-                          setCredError(res.error || 'Could not update credentials.');
-                        } else {
-                          setCredCurrentPw('');
-                          setCredNewPw('');
-                        }
-                      } finally {
-                        setCredSaving(false);
-                      }
-                    }}
-                    className="space-y-4"
-                  >
-                    <div>
-                      <label
-                        htmlFor="admin-cred-email"
-                        className="block text-[11px] font-medium tracking-[0.12em] text-[#665156] uppercase"
-                      >
-                        Admin Email
-                      </label>
-                      <input
-                        id="admin-cred-email"
-                        type="email"
-                        required
-                        value={credEmail}
-                        onChange={(e) => setCredEmail(e.target.value)}
-                        className="mt-1.5 h-10 w-full border border-[#ECCFD7] bg-[#FCEEF2] px-3 text-sm focus:border-[#1E1417] focus:outline-none"
-                      />
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="admin-cred-current"
-                          className="block text-[11px] font-medium tracking-[0.12em] text-[#665156] uppercase"
-                        >
-                          Current Password
-                        </label>
-                        <input
-                          id="admin-cred-current"
-                          type="password"
-                          required
-                          value={credCurrentPw}
-                          onChange={(e) => setCredCurrentPw(e.target.value)}
-                          className="mt-1.5 h-10 w-full border border-[#ECCFD7] bg-[#FCEEF2] px-3 text-sm focus:border-[#1E1417] focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="admin-cred-new"
-                          className="block text-[11px] font-medium tracking-[0.12em] text-[#665156] uppercase"
-                        >
-                          New Password (optional)
-                        </label>
-                        <input
-                          id="admin-cred-new"
-                          type="password"
-                          minLength={8}
-                          value={credNewPw}
-                          onChange={(e) => setCredNewPw(e.target.value)}
-                          placeholder="Minimum 8 characters"
-                          className="mt-1.5 h-10 w-full border border-[#ECCFD7] bg-[#FCEEF2] px-3 text-sm focus:border-[#1E1417] focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                    {credError && (
-                      <p className="text-xs text-[#8C233B]" role="alert">
-                        {credError}
-                      </p>
-                    )}
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
-                      <button
-                        type="submit"
-                        disabled={credSaving}
-                        className="h-10 border border-[#1E1417] bg-[#1E1417] px-6 text-xs font-medium tracking-[0.12em] text-white uppercase hover:bg-[#3A272D] disabled:opacity-60"
-                      >
-                        {credSaving ? 'Saving...' : 'Update Admin Login'}
-                      </button>
-                      {onResetAdminCredentials && !confirmResetCred && (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmResetCred(true)}
-                          className="h-10 border border-[#8C233B] bg-[#FFF7F9] px-5 text-xs font-medium tracking-[0.12em] text-[#8C233B] uppercase hover:bg-[#8C233B] hover:text-white"
-                        >
-                          Remove Password
-                        </button>
-                      )}
-                      {onResetAdminCredentials && confirmResetCred && (
-                        <div className="flex flex-wrap items-center gap-2 border border-[#8C233B]/40 bg-[#FCEEF2] px-3 py-2">
-                          <span className="text-xs text-[#8C233B]">
-                            Remove password and allow direct admin entry?
-                          </span>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              setCredSaving(true);
-                              const res = await onResetAdminCredentials();
-                              setCredSaving(false);
-                              setConfirmResetCred(false);
-                              if (!res.ok) {
-                                setCredError(res.error || 'Could not remove admin password.');
-                              }
-                            }}
-                            className="bg-[#8C233B] px-3 py-1.5 text-[11px] font-medium tracking-[0.1em] text-white uppercase hover:bg-[#6E1A2D]"
-                          >
-                            Confirm Remove
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmResetCred(false)}
-                            className="border border-[#ECCFD7] bg-white px-3 py-1.5 text-[11px] font-medium tracking-[0.1em] text-[#1E1417] uppercase"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </form>
-                )}
-              </>
-            )}
-          </div>
-          </>
         )}
       </div>
 
@@ -3340,295 +3073,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Admin Security Modal */}
-      {securityModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Admin Security"
-          onClick={() => setSecurityModalOpen(false)}
-        >
-          <div
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto border border-[#ECCFD7] bg-[#FCEEF2] p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-[#ECCFD7] pb-3">
-              <div>
-                <h2 className="font-serif text-2xl font-normal">
-                  {adminSecurityEnabled ? 'Admin Security Settings' : 'Set Admin Security'}
-                </h2>
-                <p className="text-xs text-[#665156]">
-                  {adminSecurityEnabled
-                    ? 'Update your admin login email and password, or remove password protection.'
-                    : 'Set an admin email and password to require sign-in before entering Admin.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSecurityModalOpen(false)}
-                aria-label="Close admin security modal"
-                className="inline-flex h-9 w-9 items-center justify-center"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {!adminSecurityEnabled ? (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!onEnableAdminSecurity) return;
-                  setCredError('');
-                  if (!credEmail.trim()) {
-                    setCredError('Please enter an admin email address.');
-                    return;
-                  }
-                  if (credNewPw.length < 8) {
-                    setCredError('Password must be at least 8 characters long.');
-                    return;
-                  }
-                  if (credNewPw !== credConfirmPw) {
-                    setCredError('Passwords do not match.');
-                    return;
-                  }
-                  setCredSaving(true);
-                  try {
-                    const res = await onEnableAdminSecurity(credEmail.trim(), credNewPw);
-                    if (!res.ok) {
-                      setCredError(res.error || 'Could not enable admin security.');
-                    } else {
-                      setCredNewPw('');
-                      setCredConfirmPw('');
-                      setSecurityModalOpen(false);
-                    }
-                  } finally {
-                    setCredSaving(false);
-                  }
-                }}
-                className="mt-4 space-y-4"
-              >
-                <div>
-                  <label
-                    htmlFor="security-setup-email"
-                    className="block text-[11px] font-medium tracking-[0.12em] text-[#665156] uppercase"
-                  >
-                    Admin Email *
-                  </label>
-                  <input
-                    id="security-setup-email"
-                    type="email"
-                    required
-                    value={credEmail}
-                    onChange={(e) => setCredEmail(e.target.value)}
-                    placeholder="sophiastyle@gmail.com"
-                    className="mt-1.5 h-10 w-full border border-[#ECCFD7] bg-[#FFF7F9] px-3 text-sm focus:border-[#1E1417] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="security-setup-password"
-                    className="block text-[11px] font-medium tracking-[0.12em] text-[#665156] uppercase"
-                  >
-                    Admin Password *
-                  </label>
-                  <input
-                    id="security-setup-password"
-                    type="password"
-                    required
-                    minLength={8}
-                    value={credNewPw}
-                    onChange={(e) => setCredNewPw(e.target.value)}
-                    placeholder="Minimum 8 characters"
-                    className="mt-1.5 h-10 w-full border border-[#ECCFD7] bg-[#FFF7F9] px-3 text-sm focus:border-[#1E1417] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="security-setup-confirm"
-                    className="block text-[11px] font-medium tracking-[0.12em] text-[#665156] uppercase"
-                  >
-                    Confirm Password *
-                  </label>
-                  <input
-                    id="security-setup-confirm"
-                    type="password"
-                    required
-                    minLength={8}
-                    value={credConfirmPw}
-                    onChange={(e) => setCredConfirmPw(e.target.value)}
-                    placeholder="Re-enter password"
-                    className="mt-1.5 h-10 w-full border border-[#ECCFD7] bg-[#FFF7F9] px-3 text-sm focus:border-[#1E1417] focus:outline-none"
-                  />
-                </div>
-                {credError && (
-                  <p className="text-xs text-[#8C233B]" role="alert">
-                    {credError}
-                  </p>
-                )}
-                <div className="flex justify-end gap-3 border-t border-[#ECCFD7] pt-4">
-                  <button
-                    type="button"
-                    onClick={() => setSecurityModalOpen(false)}
-                    className="h-10 border border-[#ECCFD7] bg-[#FFF7F9] px-5 text-xs font-medium tracking-[0.12em] uppercase hover:border-[#1E1417]"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={credSaving}
-                    className="h-10 bg-[#1E1417] px-6 text-xs font-medium tracking-[0.14em] text-white uppercase hover:bg-[#3A272D] disabled:opacity-60"
-                  >
-                    {credSaving ? 'Saving...' : 'Save Email & Password'}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!onUpdateAdminCredentials) return;
-                  setCredError('');
-                  if (credNewPw && credNewPw.length < 8) {
-                    setCredError('New password must be at least 8 characters long.');
-                    return;
-                  }
-                  setCredSaving(true);
-                  try {
-                    const res = await onUpdateAdminCredentials({
-                      currentPassword: credCurrentPw,
-                      newEmail: credEmail.trim(),
-                      newPassword: credNewPw,
-                    });
-                    if (!res.ok) {
-                      setCredError(res.error || 'Could not update credentials.');
-                    } else {
-                      setCredCurrentPw('');
-                      setCredNewPw('');
-                      setSecurityModalOpen(false);
-                    }
-                  } finally {
-                    setCredSaving(false);
-                  }
-                }}
-                className="mt-4 space-y-4"
-              >
-                <div>
-                  <label
-                    htmlFor="security-edit-email"
-                    className="block text-[11px] font-medium tracking-[0.12em] text-[#665156] uppercase"
-                  >
-                    Admin Email *
-                  </label>
-                  <input
-                    id="security-edit-email"
-                    type="email"
-                    required
-                    value={credEmail}
-                    onChange={(e) => setCredEmail(e.target.value)}
-                    className="mt-1.5 h-10 w-full border border-[#ECCFD7] bg-[#FFF7F9] px-3 text-sm focus:border-[#1E1417] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="security-edit-current"
-                    className="block text-[11px] font-medium tracking-[0.12em] text-[#665156] uppercase"
-                  >
-                    Current Password *
-                  </label>
-                  <input
-                    id="security-edit-current"
-                    type="password"
-                    required
-                    value={credCurrentPw}
-                    onChange={(e) => setCredCurrentPw(e.target.value)}
-                    className="mt-1.5 h-10 w-full border border-[#ECCFD7] bg-[#FFF7F9] px-3 text-sm focus:border-[#1E1417] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="security-edit-new"
-                    className="block text-[11px] font-medium tracking-[0.12em] text-[#665156] uppercase"
-                  >
-                    New Password (optional)
-                  </label>
-                  <input
-                    id="security-edit-new"
-                    type="password"
-                    minLength={8}
-                    value={credNewPw}
-                    onChange={(e) => setCredNewPw(e.target.value)}
-                    placeholder="Minimum 8 characters"
-                    className="mt-1.5 h-10 w-full border border-[#ECCFD7] bg-[#FFF7F9] px-3 text-sm focus:border-[#1E1417] focus:outline-none"
-                  />
-                </div>
-                {credError && (
-                  <p className="text-xs text-[#8C233B]" role="alert">
-                    {credError}
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#ECCFD7] pt-4">
-                  {onResetAdminCredentials && !confirmResetCred ? (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmResetCred(true)}
-                      className="h-10 border border-[#8C233B] bg-[#FFF7F9] px-4 text-xs font-medium tracking-[0.1em] text-[#8C233B] uppercase hover:bg-[#8C233B] hover:text-white"
-                    >
-                      Remove Password
-                    </button>
-                  ) : onResetAdminCredentials && confirmResetCred ? (
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          setCredSaving(true);
-                          const res = await onResetAdminCredentials();
-                          setCredSaving(false);
-                          setConfirmResetCred(false);
-                          if (res.ok) {
-                            setSecurityModalOpen(false);
-                          } else {
-                            setCredError(res.error || 'Could not remove admin password.');
-                          }
-                        }}
-                        className="h-9 bg-[#8C233B] px-3 text-[11px] font-medium tracking-[0.1em] text-white uppercase hover:bg-[#6E1A2D]"
-                      >
-                        Confirm Remove
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmResetCred(false)}
-                        className="h-9 border border-[#ECCFD7] bg-white px-3 text-[11px] font-medium tracking-[0.1em] text-[#1E1417] uppercase"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
-                    <span />
-                  )}
-                  <div className="flex gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setSecurityModalOpen(false)}
-                      className="h-10 border border-[#ECCFD7] bg-[#FFF7F9] px-5 text-xs font-medium tracking-[0.12em] uppercase hover:border-[#1E1417]"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={credSaving}
-                      className="h-10 bg-[#1E1417] px-6 text-xs font-medium tracking-[0.14em] text-white uppercase hover:bg-[#3A272D] disabled:opacity-60"
-                    >
-                      {credSaving ? 'Saving...' : 'Update Credentials'}
-                    </button>
-                  </div>
-                </div>
-              </form>
-            )}
           </div>
         </div>
       )}
