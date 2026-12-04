@@ -143,7 +143,6 @@ interface AdminDashboardProps {
   ) => Promise<boolean>;
   onSaveDeliverySettings: (settings: DeliverySettings) => Promise<void>;
   onPrintReceipt: (order: Order) => void;
-  onResetDemo: () => Promise<void>;
   onAdminLogout: () => Promise<void> | void;
 }
 
@@ -172,7 +171,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onSaveDisplayPhotos,
   onSaveDeliverySettings,
   onPrintReceipt,
-  onResetDemo,
   onAdminLogout,
 }) => {
   const [tab, setTab] = useState<AdminTab>('products');
@@ -462,13 +460,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <Plus className="h-4 w-4" />
             Add Product
-          </button>
-          <button
-            type="button"
-            onClick={onResetDemo}
-            className="inline-flex h-10 items-center border border-[#ECCFD7] bg-[#FFF7F9] px-4 text-xs font-medium tracking-[0.12em] text-[#1E1417] uppercase whitespace-nowrap hover:border-[#1E1417]"
-          >
-            Reset Demo Store
           </button>
           <button
             type="button"

@@ -678,21 +678,6 @@ export default function App() {
     }
   };
 
-  const handleResetDemo = async () => {
-    const res = await adminFetch('/api/reset-demo', { method: 'POST' });
-    if (res.ok) {
-      const data = await res.json();
-      setProducts(data.products);
-      setOrders(data.orders);
-      if (Array.isArray(data.returns)) setReturns(data.returns);
-      setUsers(data.users);
-      setDiscounts(data.discounts);
-      setCms(data.cms);
-      if (data.deliverySettings) setDeliverySettings(data.deliverySettings);
-      notify('Demo catalog and orders restored.');
-    }
-  };
-
   const handleSubscribeNewsletter = async (email: string): Promise<boolean> => {
     try {
       const res = await fetch('/api/newsletter', {
@@ -856,7 +841,6 @@ export default function App() {
             onSaveDisplayPhotos={handleSaveDisplayPhotos}
             onSaveDeliverySettings={handleSaveDeliverySettings}
             onPrintReceipt={(order) => setReceiptOrder(order)}
-            onResetDemo={handleResetDemo}
             onAdminLogout={handleAdminLogout}
           />
         );
